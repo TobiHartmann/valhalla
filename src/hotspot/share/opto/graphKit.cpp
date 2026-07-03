@@ -1790,6 +1790,16 @@ Node* GraphKit::access_store_at(Node* obj,
   }
 }
 
+void GraphKit::set_flat_store_barrier_data(StoreNode* store,
+                                           Node* obj,
+                                           Node* adr,
+                                           DecoratorSet decorators,
+                                           const InlineTypeNode* vt) {
+  C2AccessValuePtr addr(adr, TypeRawPtr::BOTTOM);
+  C2ParseAccess access(this, decorators | C2_WRITE_ACCESS, T_LONG, obj, addr, nullptr, vt);
+  _barrier_set->set_flat_store_barrier_data(access, store);
+}
+
 Node* GraphKit::access_load_at(Node* obj,   // containing obj
                                Node* adr,   // actual address to store val at
                                const TypePtr* adr_type,

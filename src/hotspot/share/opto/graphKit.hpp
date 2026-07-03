@@ -597,6 +597,12 @@ class GraphKit : public Phase {
                         bool safe_for_replace = true,
                         const InlineTypeNode* vt = nullptr);
 
+  void set_flat_store_barrier_data(StoreNode* store,
+                                   Node* obj,
+                                   Node* adr,
+                                   DecoratorSet decorators,
+                                   const InlineTypeNode* vt);
+
   Node* access_load_at(Node* obj,   // containing obj
                        Node* adr,   // actual address to load val at
                        const TypePtr* adr_type,

@@ -355,6 +355,9 @@ public:
   // Estimated size of the node barrier in number of C2 Ideal nodes.
   // This is used to guide heuristics in C2, e.g. whether to unroll a loop.
   virtual uint estimated_barrier_size(const Node* node) const { return 0; }
+  // Set GC barrier data on a StoreLSpecialNode that atomically stores a flat
+  // payload with embedded oops.
+  virtual void set_flat_store_barrier_data(C2Access& access, StoreNode* store) const { }
   // Whether the given store can be used to initialize a newly allocated object.
   virtual bool can_initialize_object(const StoreNode* store) const { return true; }
 

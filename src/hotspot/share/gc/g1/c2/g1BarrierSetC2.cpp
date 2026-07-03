@@ -326,14 +326,14 @@ void G1BarrierSetC2::clone_at_expansion(PhaseMacroExpand* phase, ArrayCopyNode* 
   BarrierSetC2::clone_at_expansion(phase, ac);
 }
 
-Node* G1BarrierSetC2::store_at_resolved(C2Access& access, C2AccessValue& val) const {
+void G1BarrierSetC2::set_store_barrier_data(C2Access& access) const {
   DecoratorSet decorators = access.decorators();
   bool anonymous = (decorators & ON_UNKNOWN_OOP_REF) != 0;
   bool in_heap = (decorators & IN_HEAP) != 0;
   bool tightly_coupled_alloc = (decorators & C2_TIGHTLY_COUPLED_ALLOC) != 0;
   bool need_store_barrier = !(tightly_coupled_alloc && use_ReduceInitialCardMarks()) && (in_heap || anonymous);
   bool no_keepalive = (decorators & AS_NO_KEEPALIVE) != 0;
-  if (access.is_oop() && need_store_barrier) {
+  if (need_store_barrier) {
     access.set_barrier_data(get_store_barrier(access));
     if (tightly_coupled_alloc) {
       assert(!use_ReduceInitialCardMarks(),
@@ -346,7 +346,47 @@ Node* G1BarrierSetC2::store_at_resolved(C2Access& access, C2AccessValue& val) co
     // No keep-alive means no need for the pre-barrier.
     access.set_barrier_data(access.barrier_data() & ~G1C2BarrierPre);
   }
+}
+
+Node* G1BarrierSetC2::store_at_resolved(C2Access& access, C2AccessValue& val) const {
+  if (access.is_oop()) {
+    set_store_barrier_data(access);
+  }
   return BarrierSetC2::store_at_resolved(access, val);
+}
+
+void G1BarrierSetC2::set_flat_store_barrier_data(C2Access& access, StoreNode* store) const {
+  assert(access.is_parse_access(), "flat stores are only supported at parse time");
+  C2ParseAccess& parse_access = static_cast<C2ParseAccess&>(access);
+  const InlineTypeNode* value = parse_access.vt();
+  assert(value != nullptr, "flat value required");
+
+  set_store_barrier_data(access);
+  uint8_t barrier_data = access.barrier_data();
+  if ((barrier_data & G1C2BarrierPost) != 0) {
+    bool all_null = true;
+    bool all_not_null = true;
+    bool has_oop = false;
+    ciInlineKlass* vk = access.gvn().type(value)->inline_klass();
+    for (int i = 0; i < vk->nof_nonstatic_fields(); ++i) {
+      ciField* field = vk->nonstatic_field_at(i);
+      if (!field->type()->is_primitive_type()) {
+        has_oop = true;
+        Node* field_value = value->field_value_by_offset(field->offset_in_bytes(), true);
+        TypePtr::PTR ptr = field_value->bottom_type()->make_ptr()->ptr();
+        all_null &= ptr == TypePtr::Null;
+        all_not_null &= ptr == TypePtr::NotNull;
+      }
+    }
+    assert(has_oop, "oop field required");
+    if (all_null) {
+      barrier_data &= ~G1C2BarrierPost;
+      barrier_data &= ~G1C2BarrierPostNotNull;
+    } else if (all_not_null) {
+      barrier_data |= G1C2BarrierPostNotNull;
+    }
+  }
+  store->set_barrier_data(barrier_data);
 }
 
 Node* G1BarrierSetC2::atomic_cmpxchg_val_at_resolved(C2AtomicParseAccess& access, Node* expected_val,
@@ -538,6 +578,7 @@ void G1BarrierSetC2::analyze_dominating_barriers() const {
       switch (mach->ideal_Opcode()) {
       case Op_StoreP:
       case Op_StoreN:
+      case Op_StoreLSpecial:
       case Op_CompareAndExchangeP:
       case Op_CompareAndSwapP:
       case Op_GetAndSetP:

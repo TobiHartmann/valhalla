@@ -71,6 +71,7 @@ public:
 class G1BarrierSetC2: public CardTableBarrierSetC2 {
 private:
   void analyze_dominating_barriers() const;
+  void set_store_barrier_data(C2Access& access) const;
 
 protected:
   bool g1_can_remove_pre_barrier(GraphKit* kit,
@@ -98,6 +99,7 @@ public:
   virtual void eliminate_gc_barrier_data(Node* node) const;
   virtual bool expand_barriers(Compile* C, PhaseIterGVN& igvn) const;
   virtual uint estimated_barrier_size(const Node* node) const;
+  virtual void set_flat_store_barrier_data(C2Access& access, StoreNode* store) const;
   virtual bool can_initialize_object(const StoreNode* store) const;
   virtual void clone_at_expansion(PhaseMacroExpand* phase,
                                   ArrayCopyNode* ac) const;

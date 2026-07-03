@@ -2184,8 +2184,10 @@ void StoreFlatNode::expand_atomic(PhaseIterGVN& igvn) const {
     Node* oop_offset = (oop_off_2 == -1) ? igvn.intcon(oop_off_1) : nullptr;
     Node* mem = kit.reset_memory();
     kit.set_all_memory(mem);
-    Node* store = igvn.transform(new StoreLSpecialNode(kit.control(), mem, ptr, TypeRawPtr::BOTTOM, payload, oop_offset, MemNode::unordered));
-    kit.set_memory(store, TypeRawPtr::BOTTOM);
+    StoreNode* store = new StoreLSpecialNode(kit.control(), mem, ptr, TypeRawPtr::BOTTOM, payload, oop_offset, MemNode::unordered);
+    kit.set_flat_store_barrier_data(store, base, ptr, _decorators | C2_MISMATCHED, value);
+    Node* transformed_store = igvn.transform(store);
+    kit.set_memory(transformed_store, TypeRawPtr::BOTTOM);
   }
   kit.insert_mem_bar(Op_MemBarCPUOrder);
 

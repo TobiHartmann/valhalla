@@ -75,9 +75,6 @@ static void write_barrier_post(MacroAssembler* masm,
 %}
 
 
-// TODO 8350865 (same applies to g1StoreLSpecialTwoOops)
-// - Do not set/overwrite barrier data here, also handle G1C2BarrierPostNotNull
-
 instruct g1StoreLSpecialOneOopOff0(indirect mem, iRegLNoSp src, immI0 off, iRegPNoSp tmp1, iRegPNoSp tmp2, iRegPNoSp tmp3, rFlagsReg cr)
 %{
   predicate(UseG1GC);
@@ -87,8 +84,6 @@ instruct g1StoreLSpecialOneOopOff0(indirect mem, iRegLNoSp src, immI0 off, iRegP
   format %{ "sd  $src, $mem\t# g1StoreLSpecialOneOopOff0" %}
   ins_encode %{
     guarantee($mem$$disp == 0, "impossible encoding");
-    ((MachNode*)this)->set_barrier_data(G1C2BarrierPre | G1C2BarrierPost);
-
     write_barrier_pre(masm, this,
                       $mem$$Register /* obj */,
                       $tmp1$$Register /* pre_val */,
@@ -119,8 +114,6 @@ instruct g1StoreLSpecialOneOopOff4(indirect mem, iRegLNoSp src, immI_4 off, iReg
   format %{ "sd  $src, $mem\t# g1StoreLSpecialOneOopOff4" %}
   ins_encode %{
     guarantee($mem$$disp == 0, "impossible encoding");
-    ((MachNode*)this)->set_barrier_data(G1C2BarrierPre | G1C2BarrierPost);
-
     // Adjust address to point to narrow oop
     __ add($tmp4$$Register, $mem$$Register, 4);
     write_barrier_pre(masm, this,
@@ -153,8 +146,6 @@ instruct g1StoreLSpecialTwoOops(indirect mem, iRegLNoSp src, iRegPNoSp tmp1, iRe
   format %{ "sd  $src, $mem\t# g1StoreLSpecialTwoOops" %}
   ins_encode %{
     guarantee($mem$$disp == 0, "impossible encoding");
-    ((MachNode*)this)->set_barrier_data(G1C2BarrierPre | G1C2BarrierPost);
-
     write_barrier_pre(masm, this,
                       $mem$$Register /* obj */,
                       $tmp1$$Register /* pre_val */,
